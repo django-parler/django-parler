@@ -241,6 +241,13 @@ class DeleteTranslationViewTests(AppTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"Cannot delete", response.content)
 
+    def test_delete_translation_uses_admin_display_limit(self):
+        article = self._make_bilingual_article("display-limit")
+        with mock.patch.object(ArticleAdmin, "delete_confirmation_max_display", 7, create=True):
+            response = self.client.get(self._del_url(article.pk))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["delete_confirmation_max_display"], 7)
+
     def test_delete_translation_base_model_context(self):
         """Line 514: context updated with base_opts when admin has base_model attribute"""
         article = self._make_bilingual_article("base-model-ctx")

@@ -1,6 +1,12 @@
 Changelog
 =========
 
+Unreleased
+----------
+
+* Fixed rendering the translation deletion confirmation page on Django 6.1 (#387).
+
+
 Changes in 2.4 (2026-05-14)
 ----------------------------
 
