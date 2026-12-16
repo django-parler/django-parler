@@ -501,6 +501,9 @@ class TranslatableAdmin(BaseTranslatableAdmin, admin.ModelAdmin):
             "object_name": object_name,
             "object": translation,
             "deleted_objects": deleted_objects,
+            "delete_confirmation_max_display": getattr(
+                self, "delete_confirmation_max_display", None
+            ),
             "perms_lacking": perms_needed,
             "protected": protected,
             "opts": opts,
