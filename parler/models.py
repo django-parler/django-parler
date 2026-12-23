@@ -851,8 +851,14 @@ class TranslatableModelMixin:
         else:
             return default
 
-    def refresh_from_db(self, *args, **kwargs):
-        super().refresh_from_db(*args, **kwargs)
+    def refresh_from_db(self, using=None, fields=None, *args, **kwargs):
+        super().refresh_from_db(using=using, fields=fields, *args, **kwargs)
+        if fields is not None:
+            refresh_fields = set(fields)
+            translated_fields = set(self._parler_meta.get_all_fields())
+            rel_names = {meta.rel_name for meta in self._parler_meta}
+            if not refresh_fields.intersection(translated_fields | rel_names):
+                return
         _delete_cached_translations(self)
         if self._translations_cache:
             self._translations_cache.clear()

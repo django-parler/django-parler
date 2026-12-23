@@ -124,6 +124,31 @@ class ModelAttributeTests(AppTestCase):
         self.assertNumQueries(1, lambda: x.save_translations())
         self.assertEqual(sorted(x.get_available_languages()), ["en", "es", "fr", "it", "nl"])
 
+    def test_refresh_from_db_deferred_field_preserves_unsaved_translation(self):
+        obj = SimpleModel.objects.language("en").create(shared="initial", tr_title="old title")
+
+        deferred = SimpleModel.objects.language("en").defer("shared").get(pk=obj.pk)
+        deferred.tr_title = "new title"
+        # Accessing deferred shared field triggers refresh_from_db(fields=["shared"])
+        self.assertEqual(deferred.shared, "initial")
+        self.assertEqual(deferred.tr_title, "new title")
+
+        deferred.save()
+        reloaded = SimpleModel.objects.language("en").get(pk=obj.pk)
+        self.assertEqual(reloaded.tr_title, "new title")
+
+    def test_refresh_from_db_full_clears_translation_cache(self):
+        obj = SimpleModel.objects.language("en").create(shared="initial", tr_title="old title")
+        obj.tr_title = "unsaved title"
+        obj.refresh_from_db()
+        self.assertEqual(obj.tr_title, "old title")
+
+    def test_refresh_from_db_translations_rel_clears_translation_cache(self):
+        obj = SimpleModel.objects.language("en").create(shared="initial", tr_title="old title")
+        obj.tr_title = "unsaved title"
+        obj.refresh_from_db(fields=["translations"])
+        self.assertEqual(obj.tr_title, "old title")
+
     def test_empty_model(self):
         """
         Test whether a translated model without any fields still works.
