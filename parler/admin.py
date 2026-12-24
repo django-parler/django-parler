@@ -497,6 +497,7 @@ class TranslatableAdmin(BaseTranslatableAdmin, admin.ModelAdmin):
             title = _("Are you sure?")
 
         context = {
+            **self.admin_site.each_context(request),
             "title": title,
             "object_name": object_name,
             "object": translation,
@@ -506,6 +507,9 @@ class TranslatableAdmin(BaseTranslatableAdmin, admin.ModelAdmin):
             "opts": opts,
             "app_label": opts.app_label,
         }
+
+        if hasattr(self, "delete_confirmation_max_display"):
+            context["delete_confirmation_max_display"] = self.delete_confirmation_max_display
 
         # Small hack for django-polymorphic-tree.
         # This makes sure the breadcrumb renders correctly,
@@ -517,16 +521,7 @@ class TranslatableAdmin(BaseTranslatableAdmin, admin.ModelAdmin):
                 }
             )
 
-        return render(
-            request,
-            self.delete_confirmation_template
-            or [
-                f"admin/{opts.app_label}/{opts.object_name.lower()}/delete_confirmation.html",
-                "admin/%s/delete_confirmation.html" % opts.app_label,
-                "admin/delete_confirmation.html",
-            ],
-            context,
-        )
+        return self.render_delete_form(request, context)
 
     def deletion_not_allowed(self, request, obj, language_code):
         """
