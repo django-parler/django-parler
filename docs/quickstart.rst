@@ -26,43 +26,59 @@ Creating models
 Using the :class:`~parler.models.TranslatedFields` wrapper, model fields can be marked as translatable::
 
     from django.db import models
+    from django.utils.translation import gettext_lazy as _
+
     from parler.models import TranslatableModel, TranslatedFields
 
     class MyModel(TranslatableModel):
         translations = TranslatedFields(
-            title = models.CharField(_("Title"), max_length=200)
+            title=models.CharField(_("Title"), max_length=200)
         )
 
-        def __unicode__(self):
-            return self.title
+        def __str__(self):
+            return self.safe_translation_getter("title", any_language=True) or ""
+
+
+django-parler stores ``title`` in a separate translation table with one row per object
+and language. Run ``python manage.py makemigrations`` and ``python manage.py migrate``
+to create both tables.
 
 Accessing fields
 ~~~~~~~~~~~~~~~~
 
-Translatable fields can be used like regular fields::
+In the Django shell, import ``MyModel`` from your app and create an object
+with its first translation. Specifying ``'en'`` makes this example independent
+of your project's default language::
 
-    >>> object = MyModel.objects.all()[0]
-    >>> object.get_current_language()
+    >>> obj = MyModel.objects.language('en').create(title='cheese omelet')
+    >>> obj.get_current_language()
     'en'
-    >>> object.title
-    u'cheese omelet'
+    >>> obj.title
+    'cheese omelet'
 
-    >>> object.set_current_language('fr')       # Only switches
-    >>> object.title = "omelette du fromage"    # Translation is created on demand.
-    >>> object.save()
+Switching languages alone does not create a translation. Assign a title
+and save the object to store the French translation::
 
-Internally, django-parler stores the translated fields in a separate model, with one row per language.
+    >>> obj.set_current_language('fr')
+    >>> obj.title = 'omelette au fromage'
+    >>> obj.save()
+
+If neither the current language nor a fallback has a translation, reading
+``obj.title`` raises :class:`~parler.models.TranslationDoesNotExist`.
 
 Filtering translations
 ~~~~~~~~~~~~~~~~~~~~~~
 
 To query translated fields, use the :func:`~parler.managers.TranslatableManager.translated` method::
 
-    MyObject.objects.translated(title='cheese omelet')
+    >>> MyModel.objects.translated('en', title='cheese omelet').exists()
+    True
 
-To access objects in both the current and the configured fallback languages, use::
+To include the configured fallback languages in the search, use::
 
-    MyObject.objects.active_translations(title='cheese omelet')
+    >>> matches = MyModel.objects.active_translations('en', title='cheese omelet')
+    >>> matches.distinct().exists()
+    True
 
 This returns objects in the languages which are considered "active", which are:
 
@@ -84,26 +100,29 @@ Changing the language
 
 The queryset can be instructed to return objects in a specific language::
 
-    >>> objects = MyModel.objects.language('fr').all()
-    >>> objects[0].title
-    u'omelette du fromage'
+    >>> obj = MyModel.objects.language('fr').get(pk=obj.pk)
+    >>> obj.title
+    'omelette au fromage'
 
 This only sets the language of the object.
 By default, the current Django language is used.
 
 Use :func:`~parler.models.TranslatableModel.get_current_language`
 and :func:`~parler.models.TranslatableModel.set_current_language`
-to change the language on individual objects.
-There is a context manager to do this temporary::
+to read and change the language on individual objects.
+Use the context manager to change it temporarily::
 
-    from parler.utils.context import switch_language
+    >>> from parler.utils.context import switch_language
+    >>> with switch_language(obj, 'en'):
+    ...     print(obj.title)
+    cheese omelet
+    >>> obj.title
+    'omelette au fromage'
 
-    with switch_language(model, 'fr'):
-        print model.title
+To read a single field in a specific language::
 
-And a function to query just a specific field::
-
-    model.safe_translation_getter('title', language_code='fr')
+    >>> obj.safe_translation_getter('title', language_code='en')
+    'cheese omelet'
 
 
 Configuration
